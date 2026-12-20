@@ -428,6 +428,70 @@
   .waphone-hint{font-size:11.5px;color:var(--muted);margin-top:5px}
 </style>
 
+<script>const ZPP_SISTEMAS=['reposicion_sss'], ZPP_TITULO='Reposición';</script>
+<script>
+/* ===== Acceso por DNI + clave (Accesos · zeppelin-bar.com/accesos) — Salta Sex Shop ===== */
+const ACCESOS_URL = 'https://script.google.com/macros/s/AKfycbyRC8Y2pb1eU7g8nvEmMrTIVS5V23YVa3Hcj6z77jS3UkWVWxiRInAhFJuaD3tnDGv8/exec';
+const ZPP_LS = 'zpp_sesion';
+let ZPP_TOKEN = null, ZPP_USR = null, ZPP_ONOK = null;
+function zppSesGet(){ try{ return JSON.parse(localStorage.getItem(ZPP_LS)||'null'); }catch(e){ return null; } }
+function zppSesSet(v){ try{ v ? localStorage.setItem(ZPP_LS, JSON.stringify(v)) : localStorage.removeItem(ZPP_LS); }catch(e){} }
+function zppTokenVigente(t){ try{ const p=JSON.parse(atob(String(t).split('.')[0].replace(/-/g,'+').replace(/_/g,'/'))); return p && p.e > Date.now(); }catch(e){ return false; } }
+function zppTiene(u){ const a=(u&&u.accesos)||[]; return ZPP_SISTEMAS.some(s=>a.indexOf(s)>=0); }
+function zppEsAdmin(){ return !!(ZPP_USR && (ZPP_USR.accesos||[]).indexOf('accesos')>=0); }
+function zppNombre(){ return ZPP_USR ? ((ZPP_USR.nombre||'')+' '+(ZPP_USR.apellido||'')).trim() : ''; }
+function zppBarra(){
+  let b=document.getElementById('zppBar');
+  if(!b){ b=document.createElement('div'); b.id='zppBar'; b.style.cssText='position:fixed;left:10px;bottom:10px;z-index:9000;display:flex;gap:8px;align-items:center;background:#151515;border:1px solid #2a2a2a;border-radius:999px;padding:5px 6px 5px 12px;font:12px "DM Sans",system-ui,sans-serif;color:#AAAAAA';
+    b.innerHTML='<span id="zppQuien"></span><button type="button" style="background:none;border:1px solid #3a3a3a;color:#FFFFFF;border-radius:999px;padding:4px 11px;font:inherit;cursor:pointer" onclick="zppSalir()">Salir</button>';
+    document.body.appendChild(b); }
+  document.getElementById('zppQuien').textContent = zppNombre();
+}
+function zppLogin(msg){
+  let ov=document.getElementById('zppLogin');
+  if(!ov){
+    ov=document.createElement('div'); ov.id='zppLogin';
+    ov.style.cssText='position:fixed;inset:0;z-index:99999;background:#0A0A0A;display:flex;align-items:center;justify-content:center;padding:16px;font-family:"DM Sans",system-ui,sans-serif';
+    ov.innerHTML='<form id="zppForm" autocomplete="on" style="width:100%;max-width:340px;background:#151515;border:1px solid #2a2a2a;border-radius:16px;padding:26px 22px;display:flex;flex-direction:column;gap:10px;color:#FFFFFF">'
+      +'<div style="font-family:\'Playfair Display\',serif;font-style:italic;font-weight:900;font-size:28px;line-height:1.1">Salta <span style="color:#DD01D0">Sex Shop</span></div>'
+      +'<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#777777;margin-bottom:6px">'+ZPP_TITULO+'</div>'
+      +'<label for="zppDni" style="font-size:12px;color:#AAAAAA">DNI</label><input id="zppDni" inputmode="numeric" autocomplete="username" placeholder="Sin puntos" style="background:#0A0A0A;border:1px solid #2a2a2a;border-radius:10px;color:#FFFFFF;font-size:17px;padding:11px">'
+      +'<label for="zppPass" style="font-size:12px;color:#AAAAAA">Clave</label><input id="zppPass" type="password" autocomplete="current-password" style="background:#0A0A0A;border:1px solid #2a2a2a;border-radius:10px;color:#FFFFFF;font-size:17px;padding:11px">'
+      +'<div id="zppErr" style="min-height:18px;color:#ff453a;font-size:13px"></div>'
+      +'<button id="zppBtn" type="submit" style="background:#DD01D0;color:#FFFFFF;border:none;border-radius:10px;padding:12px;font:500 15px \'DM Sans\',sans-serif;cursor:pointer">Ingresar</button>'
+      +'<div style="font-size:11px;color:#777777">Es el mismo DNI y clave de zeppelin-bar.com. La clave te la da Fernando.</div></form>';
+    document.body.appendChild(ov);
+    document.getElementById('zppForm').addEventListener('submit', zppEnviar);
+  }
+  ov.style.display='flex'; document.getElementById('zppErr').textContent=msg||'';
+  setTimeout(()=>{ const i=document.getElementById('zppDni'); if(i) i.focus(); },50);
+}
+async function zppEnviar(ev){
+  ev.preventDefault();
+  const dni=document.getElementById('zppDni').value.replace(/\D/g,''), pass=document.getElementById('zppPass').value;
+  const err=document.getElementById('zppErr'), btn=document.getElementById('zppBtn');
+  if(!dni||!pass){ err.textContent='Ingresá DNI y clave'; return; }
+  btn.disabled=true; err.textContent='Verificando…';
+  try{
+    const r=await fetch(ACCESOS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'login',dni,pass})});
+    const j=await r.json();
+    if(!j||!j.ok){ err.textContent=(j&&j.error)||'No se pudo ingresar'; return; }
+    if(!zppTiene(j.usuario)){ err.textContent='No tenés acceso a esta sección'; return; }
+    zppSesSet({token:j.token,usuario:j.usuario}); ZPP_TOKEN=j.token; ZPP_USR=j.usuario;
+    document.getElementById('zppPass').value=''; err.textContent='';
+    document.getElementById('zppLogin').style.display='none'; zppBarra();
+    if(ZPP_ONOK){ const f=ZPP_ONOK; ZPP_ONOK=null; f(); }
+  }catch(e){ err.textContent='No se pudo conectar'; }
+  finally{ btn.disabled=false; }
+}
+function zppSalir(){ zppSesSet(null); location.reload(); }
+function zppVencida(){ ZPP_TOKEN=null; ZPP_USR=null; zppSesSet(null); ZPP_ONOK=()=>location.reload(); zppLogin('Tu sesión venció o te quitaron el acceso. Volvé a ingresar.'); }
+function zppIniciar(onOk){
+  const s=zppSesGet();
+  if(s&&s.token&&zppTiene(s.usuario)&&zppTokenVigente(s.token)){ ZPP_TOKEN=s.token; ZPP_USR=s.usuario; zppBarra(); onOk(); }
+  else { ZPP_ONOK=onOk; zppLogin(''); }
+}
+</script>
 <script>
 (function(){
   "use strict";
@@ -1326,7 +1390,7 @@
   /* ---------- SINCRONIZACIÓN EN LA NUBE (Google Sheets vía Apps Script) ---------- */
   const DEFAULT_CLOUD_URL="https://script.google.com/macros/s/AKfycbwqSjJ8s_qPhUo3_PKaNxntvyTBLn6mBVnFlLwW7yg1U15K95SA0s22EatRxdRgee1p/exec";
   const DEFAULT_CLOUD_KEY="";
-  function cloudCfg(){ const u=(localStorage.getItem(LS_CLOUD_URL)||DEFAULT_CLOUD_URL).trim(); const stored=localStorage.getItem(LS_CLOUD_KEY); const k=(stored!=null&&stored!=="")?stored:DEFAULT_CLOUD_KEY; return u?{url:u,clave:k}:null; }
+  function cloudCfg(){ const u=(localStorage.getItem(LS_CLOUD_URL)||DEFAULT_CLOUD_URL).trim(); const stored=localStorage.getItem(LS_CLOUD_KEY); const k=(stored!=null&&stored!=="")?stored:DEFAULT_CLOUD_KEY; return u?{url:u,clave:(ZPP_TOKEN||k)}:null; }
   function setStatus(msg,cls){ const el=$("#cloudStatus"); if(!el)return; el.textContent=msg; el.style.color=(cls==="ok")?"var(--ok)":(cls==="bad")?"var(--bad)":"var(--muted)"; }
   function setSync(state){
     const el=$("#syncChip"); if(!el)return;
@@ -1374,7 +1438,7 @@
     try{
       const r=await fetch(c.url+"?clave="+encodeURIComponent(c.clave)+"&t="+Date.now());
       const j=await r.json();
-      if(!j.ok) throw new Error(j.error||"error");
+      if(!j.ok){ if(j.error==="clave"||j.error==="sesion"||j.error==="auth") zppVencida(); throw new Error(j.error||"error"); }
       applyRemote(j.data||{});
       reconcilePending();
       setStatus("actualizado desde la nube ✓","ok"); if(!cloudDirty) setSync("saved");
@@ -1426,7 +1490,7 @@
     try{
       const r=await fetch(c.url,{ method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(buildCloudPayload()) });
       const j=await r.json();
-      if(!j.ok) throw new Error(j.error||"error");
+      if(!j.ok){ if(j.error==="clave"||j.error==="sesion"||j.error==="auth") zppVencida(); throw new Error(j.error||"error"); }
       cloudDirty=false; pisoPending={}; try{localStorage.setItem(LS_PENDING,"{}");}catch(e){}
       setStatus("guardado en la nube ✓","ok"); setSync("saved");
     }catch(e){ setStatus("error al subir: "+e.message,"bad"); setSync("error"); }
@@ -1525,14 +1589,14 @@
   }
   if(UNI) applyUni(false);
 
-  (function initCloud(){
+  zppIniciar(function initCloud(){
     // limpiar cualquier URL/clave vieja guardada en este navegador (evita conflictos con deployments previos)
     try{ localStorage.removeItem(LS_CLOUD_URL); localStorage.removeItem(LS_CLOUD_KEY); }catch(e){}
     $("#cloudUrl").value=DEFAULT_CLOUD_URL;
     $("#cloudKey").value=DEFAULT_CLOUD_KEY;
     $("#cloudAuto").checked=(localStorage.getItem(LS_CLOUD_AUTO)!=="0");
     if(cloudCfg()){ setStatus("conectado. Bajando…"); cloudPull(true); }
-  })();
+  });
   uniNote(); uniFetch();
 
   updateBadges();
